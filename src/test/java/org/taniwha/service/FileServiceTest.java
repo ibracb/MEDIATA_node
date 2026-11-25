@@ -1,18 +1,10 @@
 package org.taniwha.service;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.taniwha.model.Dataset;
-import org.taniwha.model.Distribution;
-import org.taniwha.model.FileCategory;
-import org.taniwha.model.MetadataDocument;
-import org.taniwha.model.NodeMetadata;
-import org.taniwha.security.FileFilter;
-import org.taniwha.dto.FileInfoDto;
-import org.taniwha.dto.mapping.MappingSpecDTO;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,14 +14,26 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.taniwha.dto.FileInfoDto;
+import org.taniwha.dto.mapping.MappingSpecDTO;
+import org.taniwha.model.Dataset;
+import org.taniwha.model.Distribution;
+import org.taniwha.model.FileCategory;
+import org.taniwha.model.MetadataDocument;
+import org.taniwha.model.NodeMetadata;
+import org.taniwha.repository.DiskBackedListDatasetsRepository;
+import org.taniwha.repository.ListDatasetsRepository;
+import org.taniwha.security.FileFilter;
 
 class FileServiceTest {
-
+	
+	private ListDatasetsRepository listDatasetsRepository;
+	
     @Mock
     private FileFilter fileFilter;
 
@@ -42,7 +46,8 @@ class FileServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
-        fileService = new FileService(fileFilter, tempBase.toString(), "");
+        listDatasetsRepository = new DiskBackedListDatasetsRepository(tempBase);
+        fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString(), "");
     }
 
     @Test
@@ -392,7 +397,7 @@ class FileServiceTest {
 
     @Test
     void datasetDownloads_useSharedCopiesAndTrackRename() throws IOException {
-        fileService = new FileService(fileFilter, tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString(), "fimbartheltodos");
 
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
@@ -420,7 +425,7 @@ class FileServiceTest {
 
     @Test
     void renamingUnauthorizedFileToAllowedNameDoesNotBypassPolicy() throws IOException {
-        fileService = new FileService(fileFilter, tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString(), "fimbartheltodos");
 
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
@@ -689,7 +694,7 @@ class FileServiceTest {
     void disabledProvenanceLeavesExistingRecordsAndOutboxUntouched() {
         var original = fileService.registerHarmonizationProvenance(
                 "parsed_source.csv", List.of("source.csv"), new MappingSpecDTO());
-        var disabled = new FileService(fileFilter, tempBase.toString(), "", false);
+        var disabled = new FileService(listDatasetsRepository, fileFilter, tempBase.toString(), "", false);
 
         disabled.registerHarmonizationProvenance(
                 "parsed_other.csv", List.of("other.csv"), new MappingSpecDTO());

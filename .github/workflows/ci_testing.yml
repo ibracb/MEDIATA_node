@@ -2,7 +2,7 @@ name: MEDIATA NODE CI
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, 'refactor/**']
 
 permissions:
   contents: write

@@ -1,5 +1,7 @@
 package org.taniwha.security;
 
+import java.util.Arrays;
+
 import lombok.Getter;
 
 // Validates the file extensions
@@ -20,5 +22,16 @@ public enum AllowedExtensions {
 
         }
         return false;
+    }
+    
+    /**
+	 * Returns an array of allowed file extensions as strings.
+	 *
+	 * @return an array of allowed file extensions
+	 */
+    public static String[] getExtensions() {
+    	return Arrays.stream(values())
+    			.map(AllowedExtensions::toString)
+    			.toArray(String[]::new);
     }
 }

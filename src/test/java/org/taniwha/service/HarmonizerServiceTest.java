@@ -15,6 +15,8 @@ import org.taniwha.dto.mapping.MappingRuleDTO;
 import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.dto.mapping.OneHotOutputDTO;
 import org.taniwha.dto.mapping.RuleResultDTO;
+import org.taniwha.repository.DiskBackedListDatasetsRepository;
+import org.taniwha.repository.ListDatasetsRepository;
 import org.taniwha.security.FileFilter;
 import org.taniwha.service.jobs.CleaningProcessingJobs;
 import org.taniwha.service.jobs.HarmonizationProcessingJobs;
@@ -31,7 +33,6 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 
 class HarmonizerServiceTest {
-
     private HarmonizerService harmonizerService;
     private HarmonizationProcessingJobs jobs;
     private FileService fileService;
@@ -41,10 +42,12 @@ class HarmonizerServiceTest {
 
     @BeforeEach
     void setUp() {
+    	
+    	ListDatasetsRepository listDatasetsRepository = new DiskBackedListDatasetsRepository(baseDir);
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
 
-        fileService = new FileService(fileFilter, baseDir.toString());
+        fileService = new FileService(listDatasetsRepository, fileFilter, baseDir.toString());
         DataProcessingService dataProcessingService = new DataProcessingService(fileFilter);
         CleaningProcessingJobs cleaningJobs = new CleaningProcessingJobs();
         DataCleaningService dataCleaningService =

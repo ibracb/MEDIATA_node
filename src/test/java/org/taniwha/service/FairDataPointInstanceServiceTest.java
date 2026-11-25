@@ -15,6 +15,8 @@ import org.springframework.web.client.RestTemplate;
 import org.taniwha.config.RestTemplateHolder;
 import org.taniwha.dto.FairDataPointAccessResponseDTO;
 import org.taniwha.model.FairDataPointPublishedManifest;
+import org.taniwha.repository.DiskBackedListDatasetsRepository;
+import org.taniwha.repository.ListDatasetsRepository;
 import org.taniwha.security.FileFilter;
 
 import java.nio.charset.StandardCharsets;
@@ -32,7 +34,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FairDataPointInstanceServiceTest {
-
+	
+	
+    private ListDatasetsRepository listDatasetsRepository;
+	
     @Mock
     private FileFilter fileFilter;
 
@@ -47,7 +52,8 @@ class FairDataPointInstanceServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
-        fileService = new FileService(fileFilter, tempBase.toString());
+        listDatasetsRepository = new DiskBackedListDatasetsRepository(tempBase);
+        fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString());
         restTemplate = mock(RestTemplate.class);
         RestTemplateHolder holder = new RestTemplateHolder(new Supplier<>() {
             @Override
@@ -245,7 +251,7 @@ class FairDataPointInstanceServiceTest {
     void buildAccessResponse_usesNodeAuthorizationFlow() throws Exception {
         Files.createDirectories(tempBase.resolve("datasets"));
         Files.writeString(tempBase.resolve("datasets/FIM.csv"), "score\n90\n");
-        fileService = new FileService(fileFilter, tempBase.toString(), "fim");
+        fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString(), "fim");
         service = new FairDataPointInstanceService(
                 new RestTemplateHolder(() -> restTemplate),
                 fileService,
@@ -267,7 +273,7 @@ class FairDataPointInstanceServiceTest {
         void buildAccessResponse_withoutFdpSuffix_keepsBaseUrlIntact() throws Exception {
                 Files.createDirectories(tempBase.resolve("datasets"));
                 Files.writeString(tempBase.resolve("datasets/FIM.csv"), "score\n90\n");
-                fileService = new FileService(fileFilter, tempBase.toString(), "fim");
+                fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString(), "fim");
                 service = new FairDataPointInstanceService(
                         new RestTemplateHolder(() -> restTemplate),
                         fileService,
@@ -293,7 +299,7 @@ class FairDataPointInstanceServiceTest {
     void buildAccessResponse_usesDerivedDatasetIdForHarmonizedDistribution() throws Exception {
         Files.createDirectories(tempBase.resolve("datasets"));
         Files.writeString(tempBase.resolve("datasets/parsed_fimbartheltodos.csv"), "score\n100\n");
-        fileService = new FileService(fileFilter, tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString(), "fimbartheltodos");
         service = new FairDataPointInstanceService(
                 new RestTemplateHolder(() -> restTemplate),
                 fileService,
