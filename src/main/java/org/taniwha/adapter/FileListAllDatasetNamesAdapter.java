@@ -1,20 +1,21 @@
-package org.taniwha.repository;
+package org.taniwha.adapter;
 
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Repository;
+import org.springframework.stereotype.Component;
+import org.taniwha.port.ListAllDatasetNamesPort;
 import org.taniwha.security.AllowedExtensions;
 import org.taniwha.util.FileLister;
 
 /**
- * FileListDatasetsRepository is a repository implementation that lists datasets from a specified folder.
- * It uses a FileLister to retrieve the list of files in the datasets folder.
+ * FileListAllDatasetNamesAdapter is an adapter that lists all dataset names from a specified folder.
+ * It uses a FileLister to retrieve the list of all files in the datasets folder.
  */
-@Repository
+@Component
 @Qualifier("simple")
-public class FileListDatasetsRepository implements ListDatasetsRepository {
+public class FileListAllDatasetNamesAdapter implements ListAllDatasetNamesPort {
 	
 	/**
 	 * The file lister used to list files in the datasets folder.
@@ -27,12 +28,12 @@ public class FileListDatasetsRepository implements ListDatasetsRepository {
 	private final String datasetsFolder;
 	
 	/**
-	 * Constructs a new FileListDatasetsRepository with the specified FileLister and base path.
+	 * Constructs a new FileListAllDatasetNamesAdapter with the specified FileLister and base path.
 	 *
 	 * @param lister the FileLister to use for listing files
 	 * @param basePath the base path where the datasets folder is located
 	 */
-	public FileListDatasetsRepository(FileLister lister, @Value("${app.path}") String basePath) {
+	public FileListAllDatasetNamesAdapter(FileLister lister, @Value("${app.path}") String basePath) {
 		this.lister = lister;
 		this.datasetsFolder = basePath + "/datasets";
 	}
@@ -42,7 +43,7 @@ public class FileListDatasetsRepository implements ListDatasetsRepository {
 	 * <p>This implementation lists all files in the datasets folder with allowed extensions.</p>
 	 */
 	@Override
-	public List<String> findAll() {
+	public List<String> list() {
 		return lister.listFiles(datasetsFolder, AllowedExtensions.getExtensions());
 	}
 

@@ -38,20 +38,20 @@ access could be duplicated or silently bypassed along the way.
 
 * Keep direct scanning of the local datasets folder, branching per source inside the
   existing discovery logic
-* Introduce a source-agnostic repository abstraction for dataset discovery, with a
-  composite that unifies every registered source
+* Introduce a source-agnostic abstraction for dataset discovery, with a composite that
+  unifies every registered source
 * Build a full connector catalogue as a first-class component of the node
 
 ## Decision Outcome
 
-Chosen option: "Introduce a source-agnostic repository abstraction for dataset
-discovery, with a composite that unifies every registered source", because it comes
-out best against all three decision drivers: new sources join by providing an
-implementation instead of modifying dependents (extensibility), the composite yields
-a single unified view, and dependents can be exercised against a substitutable source
+Chosen option: "Introduce a source-agnostic abstraction for dataset discovery,
+with a composite that unifies every registered source", because it comes out best
+against all three decision drivers: new sources join by providing an implementation
+instead of modifying dependents (extensibility), the composite yields a single
+unified view, and dependents can be exercised against a substitutable source
 (testability) — while meeting them at a fraction of the scope option 3 would demand.
 
-### Design Principles and Patterns
+### Design Principles
 
 The decision is grounded in the following design principles:
 
@@ -64,16 +64,21 @@ The decision is grounded in the following design principles:
 * *Interface Segregation* — the agreed contract is minimal: it offers dependents
   exactly what they need to ask for and nothing more.
 
-Applied patterns:
+### Design Patterns
 
-* *Repository* — access to the dataset collection is encapsulated behind a
-  collection-like interface that hides where the data actually lives.
 * *Composite* — a single source and the aggregate of all sources are treated
   uniformly, which is what delivers the unified view.
 * *Adapter* — each source translates its own storage model (a folder of files today,
   a database tomorrow) into the agreed contract.
 * *Dependency Injection* — the concrete source is selected at assembly time, which is
   what makes sources swappable and the whole thing testable.
+
+### Architecture Patterns
+
+* *Ports and Adapters* — dataset discovery is expressed as a contract that the
+  application side declares and owns; every source implements it from the
+  infrastructure side, which is what keeps the choice of storage behind that
+  boundary.
 
 Trade-off acknowledged: the abstraction ships with a single production source today.
 That is a conscious YAGNI decision — a little extra indirection now, accepted to
@@ -118,7 +123,7 @@ kinds of storage appear.
 * Bad, because each dependent would have to merge sources in its own way, so no single
   unified view can be guaranteed.
 
-### Introduce a source-agnostic repository abstraction for dataset discovery, with a composite that unifies every registered source
+### Introduce a source-agnostic abstraction for dataset discovery, with a composite that unifies every registered source
 
 The chosen option: dependents ask an abstraction for "all datasets"; each source
 supplies an implementation; a composite merges the results.
@@ -154,3 +159,11 @@ rather than rejected — this ADR supplies the foundation they will build on.
 
 This decision should be re-visited when a second real source type joins the node, or
 when sources need to expose capabilities rather than names alone.
+
+---
+
+*Amendment, 2026-11-26: the applied pattern has been corrected from* Repository
+*to* Ports and Adapters. *The decision is unchanged — only
+the label was wrong: the abstraction returns plain dataset names, not domain
+entities, so it does not qualify as a repository. The original wording remains
+in the repository history.*

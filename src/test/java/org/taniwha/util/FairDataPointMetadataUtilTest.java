@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.taniwha.model.MetadataDocument;
-import org.taniwha.repository.DiskBackedListDatasetsRepository;
-import org.taniwha.repository.ListDatasetsRepository;
+import org.taniwha.adapter.DiskBackedListAllDatasetNamesAdapter;
 import org.taniwha.dto.mapping.MappingSpecDTO;
+import org.taniwha.model.MetadataDocument;
+import org.taniwha.port.ListAllDatasetNamesPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.service.FileService;
 
@@ -36,8 +36,8 @@ class FairDataPointMetadataUtilTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
-        ListDatasetsRepository listDatasetsRepository = new DiskBackedListDatasetsRepository(tempBase);
-        fileService = new FileService(listDatasetsRepository, fileFilter, tempBase.toString());
+        ListAllDatasetNamesPort listAllDatasetNamesPort = new DiskBackedListAllDatasetNamesAdapter(tempBase);
+        fileService = new FileService(listAllDatasetNamesPort, fileFilter, tempBase.toString());
     }
 
     @Test

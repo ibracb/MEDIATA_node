@@ -1,4 +1,4 @@
-package org.taniwha.repository;
+package org.taniwha.adapter;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -6,16 +6,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-public class DiskBackedListDatasetsRepository implements ListDatasetsRepository {
+import org.taniwha.port.ListAllDatasetNamesPort;
+
+public class DiskBackedListAllDatasetNamesAdapter implements ListAllDatasetNamesPort {
 
     private final Path datasetsDir;
 
-    public DiskBackedListDatasetsRepository(Path basePath) {
+    public DiskBackedListAllDatasetNamesAdapter(Path basePath) {
         this.datasetsDir = basePath.resolve("datasets");
     }
 
     @Override
-    public List<String> findAll() {
+    public List<String> list() {
         if (!Files.isDirectory(datasetsDir)) {
             return List.of();
         }

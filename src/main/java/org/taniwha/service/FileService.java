@@ -18,7 +18,7 @@ import org.taniwha.model.HarmonizationProvenanceRecord;
 import org.taniwha.model.MetadataDocument;
 import org.taniwha.model.NodeMetadata;
 import org.taniwha.model.SharedDatasetFile;
-import org.taniwha.repository.ListDatasetsRepository;
+import org.taniwha.port.ListAllDatasetNamesPort;
 import org.taniwha.security.AllowedExtensions;
 import org.taniwha.security.FileFilter;
 import org.taniwha.util.DCatUtil;
@@ -51,7 +51,7 @@ public class FileService {
     private static final String HARMONIZATION_PROVENANCE_OUTBOX_FILE_NAME = "harmonization-provenance-outbox.json";
     private static final Pattern NON_SLUG = Pattern.compile("[^a-z0-9]+");
     
-    private final ListDatasetsRepository listDatasetsRepository;
+    private final ListAllDatasetNamesPort listAllDatasetNamesPort;
     private final FileFilter fileFilter;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Set<String> downloadableDatasetSelectors;
@@ -79,20 +79,20 @@ public class FileService {
     private final Path sharedDatasetsDir;
     private final boolean harmonizationProvenanceEnabled;
 
-    public FileService(ListDatasetsRepository listDatasetsRepository, FileFilter fileFilter, String basePath) {
-        this(listDatasetsRepository, fileFilter, basePath, "");
+    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, FileFilter fileFilter, String basePath) {
+        this(listAllDatasetNamesPort, fileFilter, basePath, "");
     }
 
-    public FileService(ListDatasetsRepository listDatasetsRepository, FileFilter fileFilter, String basePath, String downloadableDatasets) {
-        this(listDatasetsRepository, fileFilter, basePath, downloadableDatasets, true);
+    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, FileFilter fileFilter, String basePath, String downloadableDatasets) {
+        this(listAllDatasetNamesPort, fileFilter, basePath, downloadableDatasets, true);
     }
 
     @Autowired
-    public FileService(ListDatasetsRepository listDatasetsRepository, FileFilter fileFilter,
+    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, FileFilter fileFilter,
                        @Value("${app.path}") String basePath,
                        @Value("${datasets.downloadable:}") String downloadableDatasets,
                        @Value("${harmonization.provenance.enabled:true}") boolean harmonizationProvenanceEnabled) {
-        this.listDatasetsRepository = listDatasetsRepository;
+        this.listAllDatasetNamesPort = listAllDatasetNamesPort;
     	this.fileFilter = fileFilter;
         this.harmonizationProvenanceEnabled = harmonizationProvenanceEnabled;
         this.downloadableDatasetSelectors = parseDownloadableDatasetSelectors(downloadableDatasets);
@@ -484,7 +484,7 @@ public class FileService {
     }
 
     public List<String> listDatasetFiles() {
-        return listDatasetsRepository.findAll();
+        return listAllDatasetNamesPort.list();
     }
 
     public List<String> listMappedDatasetFiles() {

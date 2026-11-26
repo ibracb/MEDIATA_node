@@ -3,10 +3,10 @@ package org.taniwha.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.taniwha.adapter.DiskBackedListAllDatasetNamesAdapter;
 import org.taniwha.dto.DataCleaningOptionsDTO;
 import org.taniwha.model.FileCategory;
-import org.taniwha.repository.DiskBackedListDatasetsRepository;
-import org.taniwha.repository.ListDatasetsRepository;
+import org.taniwha.port.ListAllDatasetNamesPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.service.jobs.CleaningProcessingJobs;
 
@@ -33,11 +33,11 @@ class DataCleaningServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
-    	ListDatasetsRepository listDatasetsRepository = new DiskBackedListDatasetsRepository(baseDir);
+    	ListAllDatasetNamesPort listAllDatasetNamesPort = new DiskBackedListAllDatasetNamesAdapter(baseDir);
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
 
-        FileService fileService = new FileService(listDatasetsRepository, fileFilter, baseDir.toString());
+        FileService fileService = new FileService(listAllDatasetNamesPort, fileFilter, baseDir.toString());
         DataProcessingService dataProcessingService = new DataProcessingService(fileFilter);
         jobs = new CleaningProcessingJobs();
         svc = new DataCleaningService(fileService, dataProcessingService, jobs);
