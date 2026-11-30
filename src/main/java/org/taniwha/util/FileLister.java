@@ -65,9 +65,9 @@ public class FileLister {
                             }
                         })
                         .filter(extensions != null && extensions.length > 0 ? p -> {
-                            String fileName = p.getFileName().toString();
+                            String fileName = p.getFileName().toString().toLowerCase();
                             for (String ext : extensions) {
-                                if (fileName.endsWith(ext)) {
+                                if (fileName.endsWith(ext.toLowerCase())) {
                                     return true;
                                 }
                             }

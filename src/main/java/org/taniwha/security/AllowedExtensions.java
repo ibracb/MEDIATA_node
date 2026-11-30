@@ -31,7 +31,7 @@ public enum AllowedExtensions {
 	 */
     public static String[] getExtensions() {
     	return Arrays.stream(values())
-    			.map(AllowedExtensions::toString)
+    			.map(AllowedExtensions::getExtension)
     			.toArray(String[]::new);
     }
 }

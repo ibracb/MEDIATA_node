@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.taniwha.security.AllowedExtensions;
 import org.taniwha.security.FileFilter;
 
 class FileListerTest {
@@ -94,6 +95,16 @@ class FileListerTest {
 		assertTrue(fileNames.contains(allowedFile.getFileName().toString()));
 		assertFalse(fileNames.contains(disallowedFile.getFileName().toString()));
 		assertEquals(1, fileNames.size());
+	}
+	
+	@Test
+	void test_givenExactlyAllowedExtensionFile_whenListFilesWithExactlyAllowedExtensions_thenReturnIt() throws Exception {
+	    Path tempDir = Files.createTempDirectory(tempBase, "testDir");
+	    Path csv = Files.createTempFile(tempDir, "sample_dataset_1", ".csv");
+
+	    List<String> fileNames = fileLister.listFiles(tempDir.toString(), AllowedExtensions.getExtensions());
+
+	    assertEquals(List.of(csv.getFileName().toString()), fileNames);
 	}
 	
 
