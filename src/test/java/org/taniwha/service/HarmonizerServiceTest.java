@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.taniwha.adapter.DiskBackedListAllDatasetNamesAdapter;
+import org.taniwha.adapter.DiskBackedListResourceInfosAdapter;
 import org.taniwha.dto.DataCleaningOptionsDTO;
 import org.taniwha.dto.HarmonizationStatusDTO;
 import org.taniwha.dto.mapping.MappingDefinitionDTO;
@@ -17,7 +18,9 @@ import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.dto.mapping.OneHotOutputDTO;
 import org.taniwha.dto.mapping.RuleResultDTO;
 import org.taniwha.port.ListAllDatasetNamesPort;
+import org.taniwha.port.ListResourceInfosPort;
 import org.taniwha.security.FileFilter;
+import org.taniwha.selector.DirectorySelector;
 import org.taniwha.service.jobs.CleaningProcessingJobs;
 import org.taniwha.service.jobs.HarmonizationProcessingJobs;
 
@@ -44,10 +47,12 @@ class HarmonizerServiceTest {
     void setUp() {
     	
     	ListAllDatasetNamesPort listAllDatasetNamesPort = new DiskBackedListAllDatasetNamesAdapter(baseDir);
+    	ListResourceInfosPort listResourceInfosPort = new DiskBackedListResourceInfosAdapter(baseDir);
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
 
-        fileService = new FileService(listAllDatasetNamesPort, fileFilter, baseDir.toString());
+        fileService = new FileService(listAllDatasetNamesPort, listResourceInfosPort, fileFilter,
+                new DirectorySelector(baseDir.toString()), baseDir.toString());
         DataProcessingService dataProcessingService = new DataProcessingService(fileFilter);
         CleaningProcessingJobs cleaningJobs = new CleaningProcessingJobs();
         DataCleaningService dataCleaningService =

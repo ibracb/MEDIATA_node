@@ -64,6 +64,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body("The requested resource could not be found: " + e.getMessage());
     }
+    
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> handleIllegalArgumentException(IllegalArgumentException e) {
+		logger.error("Invalid argument: ", e);
+		logError(e, "Invalid argument");
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+				.body("Invalid argument: " + e.getMessage());
+	}
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<String> handleGeneralException(Exception e) {

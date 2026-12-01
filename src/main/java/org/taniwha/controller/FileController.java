@@ -238,8 +238,6 @@ public class FileController {
     @Operation(summary = "List files in a managed category")
     @GetMapping
     public ResponseEntity<List<FileInfoDto>> listFiles(@RequestParam FileCategory category) {
-        // TODO: Use the connector catalog when Discovery's file picker requests the DATASETS category.
-        // This endpoint currently returns local file metadata for the requested category.
         logger.debug("List files for category={}", category);
         return ResponseEntity.ok(fileService.listFilesWithInfo(category));
     }

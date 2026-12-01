@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.taniwha.adapter.DiskBackedListAllDatasetNamesAdapter;
+import org.taniwha.adapter.DiskBackedListResourceInfosAdapter;
 import org.taniwha.dto.FileInfoDto;
 import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.model.Dataset;
@@ -28,11 +29,15 @@ import org.taniwha.model.FileCategory;
 import org.taniwha.model.MetadataDocument;
 import org.taniwha.model.NodeMetadata;
 import org.taniwha.port.ListAllDatasetNamesPort;
+import org.taniwha.port.ListResourceInfosPort;
 import org.taniwha.security.FileFilter;
+import org.taniwha.selector.DirectorySelector;
 
 class FileServiceTest {
 	
 	private ListAllDatasetNamesPort listAllDatasetNamesPort;
+	
+	private ListResourceInfosPort listResourceInfosPort;
 	
     @Mock
     private FileFilter fileFilter;
@@ -47,7 +52,9 @@ class FileServiceTest {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
         listAllDatasetNamesPort = new DiskBackedListAllDatasetNamesAdapter(tempBase);
-        fileService = new FileService(listAllDatasetNamesPort, fileFilter, tempBase.toString(), "");
+        listResourceInfosPort = new DiskBackedListResourceInfosAdapter(tempBase);
+        fileService = new FileService(listAllDatasetNamesPort, listResourceInfosPort, fileFilter,
+                new DirectorySelector(tempBase.toString()), tempBase.toString(), "");
     }
 
     @Test
@@ -397,7 +404,8 @@ class FileServiceTest {
 
     @Test
     void datasetDownloads_useSharedCopiesAndTrackRename() throws IOException {
-        fileService = new FileService(listAllDatasetNamesPort, fileFilter, tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(listAllDatasetNamesPort, listResourceInfosPort, fileFilter,
+                new DirectorySelector(tempBase.toString()), tempBase.toString(), "fimbartheltodos");
 
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
@@ -425,7 +433,8 @@ class FileServiceTest {
 
     @Test
     void renamingUnauthorizedFileToAllowedNameDoesNotBypassPolicy() throws IOException {
-        fileService = new FileService(listAllDatasetNamesPort, fileFilter, tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(listAllDatasetNamesPort, listResourceInfosPort, fileFilter,
+                new DirectorySelector(tempBase.toString()), tempBase.toString(), "fimbartheltodos");
 
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
@@ -694,7 +703,8 @@ class FileServiceTest {
     void disabledProvenanceLeavesExistingRecordsAndOutboxUntouched() {
         var original = fileService.registerHarmonizationProvenance(
                 "parsed_source.csv", List.of("source.csv"), new MappingSpecDTO());
-        var disabled = new FileService(listAllDatasetNamesPort, fileFilter, tempBase.toString(), "", false);
+        var disabled = new FileService(listAllDatasetNamesPort, listResourceInfosPort, fileFilter,
+                new DirectorySelector(tempBase.toString()), tempBase.toString(), "", false);
 
         disabled.registerHarmonizationProvenance(
                 "parsed_other.csv", List.of("other.csv"), new MappingSpecDTO());

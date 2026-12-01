@@ -94,6 +94,18 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody()).contains("The requested resource could not be found");
         verify(errorLoggingService).logError(any(ErrorLogDTO.class));
     }
+    
+    @Test
+    void handleIllegalArgumentException_shouldReturnBadRequest() {
+        IllegalArgumentException exception = new IllegalArgumentException("Not a valid field");
+
+        ResponseEntity<String> response = exceptionHandler.handleIllegalArgumentException(exception);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).contains("Invalid argument");
+        assertThat(response.getBody()).contains("Not a valid field");
+        verify(errorLoggingService).logError(any(ErrorLogDTO.class));
+    }
 
     @Test
     void handleGeneralException_shouldReturnInternalServerError() {

@@ -19,8 +19,10 @@ import org.taniwha.model.MetadataDocument;
 import org.taniwha.model.NodeMetadata;
 import org.taniwha.model.SharedDatasetFile;
 import org.taniwha.port.ListAllDatasetNamesPort;
+import org.taniwha.port.ListResourceInfosPort;
 import org.taniwha.security.AllowedExtensions;
 import org.taniwha.security.FileFilter;
+import org.taniwha.selector.DirectorySelector;
 import org.taniwha.util.DCatUtil;
 import org.taniwha.util.FairDataPointMetadataUtil;
 
@@ -52,7 +54,9 @@ public class FileService {
     private static final Pattern NON_SLUG = Pattern.compile("[^a-z0-9]+");
     
     private final ListAllDatasetNamesPort listAllDatasetNamesPort;
+    private final ListResourceInfosPort listResourceInfosPort;
     private final FileFilter fileFilter;
+    private final DirectorySelector directorySelector;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Set<String> downloadableDatasetSelectors;
 
@@ -79,21 +83,26 @@ public class FileService {
     private final Path sharedDatasetsDir;
     private final boolean harmonizationProvenanceEnabled;
 
-    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, FileFilter fileFilter, String basePath) {
-        this(listAllDatasetNamesPort, fileFilter, basePath, "");
+    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, ListResourceInfosPort listResourcesInfosPort,
+    		FileFilter fileFilter, DirectorySelector directorySelector, String basePath) {
+        this(listAllDatasetNamesPort, listResourcesInfosPort, fileFilter, directorySelector, basePath, "");
     }
 
-    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, FileFilter fileFilter, String basePath, String downloadableDatasets) {
-        this(listAllDatasetNamesPort, fileFilter, basePath, downloadableDatasets, true);
+    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, ListResourceInfosPort listResourcesInfosPort,
+    		FileFilter fileFilter, DirectorySelector directorySelector, String basePath, String downloadableDatasets) {
+        this(listAllDatasetNamesPort, listResourcesInfosPort, fileFilter, directorySelector, basePath, downloadableDatasets, true);
     }
 
     @Autowired
-    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, FileFilter fileFilter,
+    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, ListResourceInfosPort listResourcesInfosPort,
+    				FileFilter fileFilter, DirectorySelector directorySelector,
                        @Value("${app.path}") String basePath,
                        @Value("${datasets.downloadable:}") String downloadableDatasets,
                        @Value("${harmonization.provenance.enabled:true}") boolean harmonizationProvenanceEnabled) {
         this.listAllDatasetNamesPort = listAllDatasetNamesPort;
+        this.listResourceInfosPort = listResourcesInfosPort;
     	this.fileFilter = fileFilter;
+    	this.directorySelector = directorySelector;
         this.harmonizationProvenanceEnabled = harmonizationProvenanceEnabled;
         this.downloadableDatasetSelectors = parseDownloadableDatasetSelectors(downloadableDatasets);
 
@@ -636,16 +645,6 @@ public class FileService {
         }
     }
 
-    private Path dirFor(FileCategory category) {
-        return switch (category) {
-            case DATASETS -> datasetsDir;
-            case MAPPED_DATASETS -> mappedDatasetsDir;
-            case FHIR_MAPPINGS -> fhirMappingsDir;
-            case DATASET_ELEMENTS -> elementsDir;
-            case DATASET_METADATA -> metadataDir;
-        };
-    }
-
     public Path resolveExistingFilePath(FileCategory category, String fileName) {
         return resolveSafeExistingFile(category, fileName);
     }
@@ -657,7 +656,7 @@ public class FileService {
             throw new IllegalArgumentException("Invalid file name");
         }
 
-        Path dir = dirFor(category);
+        Path dir = directorySelector.selectDirectory(category);
         Path resolved = dir.resolve(safeName).normalize();
 
         if (!resolved.startsWith(dir)) {
@@ -890,51 +889,7 @@ public class FileService {
     }
 
     public List<FileInfoDto> listFilesWithInfo(FileCategory category) {
-        Path dir = dirFor(category);
-
-        try {
-            if (!Files.exists(dir)) {
-                return List.of();
-            }
-
-            List<FileInfoDto> out = new ArrayList<>();
-
-            try (var stream = Files.list(dir)) {
-                stream
-                        .filter(Files::isRegularFile)
-                        .forEach(p -> {
-                            try {
-                                fileFilter.validate(p);
-
-                                BasicFileAttributes attrs = Files.readAttributes(p, BasicFileAttributes.class);
-
-                                long createdMs = attrs.creationTime() != null
-                                        ? attrs.creationTime().toMillis()
-                                        : attrs.lastModifiedTime().toMillis();
-
-                                long modifiedMs = attrs.lastModifiedTime() != null
-                                        ? attrs.lastModifiedTime().toMillis()
-                                        : createdMs;
-
-                                out.add(new FileInfoDto(
-                                        p.getFileName().toString(),
-                                        attrs.size(),
-                                        createdMs,
-                                        modifiedMs
-                                ));
-                            } catch (Exception e) {
-                                logger.warn("Skipping file due to validation/read error: {}", p, e);
-                            }
-                        });
-            }
-
-            out.sort(Comparator.comparing(FileInfoDto::getName, String.CASE_INSENSITIVE_ORDER));
-
-            return out;
-        } catch (IOException e) {
-            logger.error("Failed to list files with info for category={}", category, e);
-            return List.of();
-        }
+        return listResourceInfosPort.list(category);
     }
 
     public void renameFile(FileCategory category, String from, String to) {
