@@ -6,18 +6,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import org.taniwha.port.ListAllDatasetNamesPort;
+import org.taniwha.port.DatasetPort;
 
-public class DiskBackedListAllDatasetNamesAdapter implements ListAllDatasetNamesPort {
+public class DiskBackedDatasetAdapter implements DatasetPort {
 
     private final Path datasetsDir;
 
-    public DiskBackedListAllDatasetNamesAdapter(Path basePath) {
+    public DiskBackedDatasetAdapter(Path basePath) {
         this.datasetsDir = basePath.resolve("datasets");
     }
 
     @Override
-    public List<String> list() {
+    public List<String> listAllNames() {
         if (!Files.isDirectory(datasetsDir)) {
             return List.of();
         }

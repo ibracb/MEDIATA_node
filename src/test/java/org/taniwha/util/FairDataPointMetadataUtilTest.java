@@ -8,12 +8,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.taniwha.adapter.DiskBackedListAllDatasetNamesAdapter;
-import org.taniwha.adapter.DiskBackedListResourceInfosAdapter;
+import org.taniwha.adapter.DiskBackedDatasetAdapter;
+import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.model.MetadataDocument;
-import org.taniwha.port.ListAllDatasetNamesPort;
-import org.taniwha.port.ListResourceInfosPort;
+import org.taniwha.port.DatasetPort;
+import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
 import org.taniwha.service.FileService;
@@ -39,9 +39,9 @@ class FairDataPointMetadataUtilTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
-        ListAllDatasetNamesPort listAllDatasetNamesPort = new DiskBackedListAllDatasetNamesAdapter(tempBase);
-        ListResourceInfosPort listResourceInfosPort = new DiskBackedListResourceInfosAdapter(tempBase);
-        fileService = new FileService(listAllDatasetNamesPort, listResourceInfosPort, fileFilter,
+        DatasetPort datasetPort = new DiskBackedDatasetAdapter(tempBase);
+        InfoPort infoPort = new DiskBackedResourceInfoAdapter(tempBase);
+        fileService = new FileService(datasetPort, infoPort, fileFilter,
                 new DirectorySelector(tempBase.toString()), tempBase.toString());
     }
 

@@ -1,7 +1,26 @@
 package org.taniwha.service;
 
-import lombok.Getter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
 import org.apache.jena.rdf.model.Model;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,37 +30,24 @@ import org.springframework.stereotype.Service;
 import org.taniwha.dto.FileInfoDto;
 import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.model.DatasetDownloadPolicyManifest;
-import org.taniwha.model.FileCategory;
 import org.taniwha.model.FairDataPointPublishedManifest;
+import org.taniwha.model.FileCategory;
 import org.taniwha.model.HarmonizationProvenanceManifest;
 import org.taniwha.model.HarmonizationProvenanceRecord;
 import org.taniwha.model.MetadataDocument;
 import org.taniwha.model.NodeMetadata;
 import org.taniwha.model.SharedDatasetFile;
-import org.taniwha.port.ListAllDatasetNamesPort;
-import org.taniwha.port.ListResourceInfosPort;
+import org.taniwha.port.DatasetPort;
+import org.taniwha.port.InfoPort;
 import org.taniwha.security.AllowedExtensions;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
 import org.taniwha.util.DCatUtil;
 import org.taniwha.util.FairDataPointMetadataUtil;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.*;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.UUID;
-import java.util.regex.Pattern;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.Getter;
 
 @Service
 public class FileService {
@@ -53,8 +59,8 @@ public class FileService {
     private static final String HARMONIZATION_PROVENANCE_OUTBOX_FILE_NAME = "harmonization-provenance-outbox.json";
     private static final Pattern NON_SLUG = Pattern.compile("[^a-z0-9]+");
     
-    private final ListAllDatasetNamesPort listAllDatasetNamesPort;
-    private final ListResourceInfosPort listResourceInfosPort;
+    private final DatasetPort datasetPort;
+    private final InfoPort infoPort;
     private final FileFilter fileFilter;
     private final DirectorySelector directorySelector;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -83,24 +89,24 @@ public class FileService {
     private final Path sharedDatasetsDir;
     private final boolean harmonizationProvenanceEnabled;
 
-    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, ListResourceInfosPort listResourcesInfosPort,
+    public FileService(DatasetPort datasetNamesPort, InfoPort infoPort,
     		FileFilter fileFilter, DirectorySelector directorySelector, String basePath) {
-        this(listAllDatasetNamesPort, listResourcesInfosPort, fileFilter, directorySelector, basePath, "");
+        this(datasetNamesPort, infoPort, fileFilter, directorySelector, basePath, "");
     }
 
-    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, ListResourceInfosPort listResourcesInfosPort,
+    public FileService(DatasetPort datasetNamesPort, InfoPort infoPort,
     		FileFilter fileFilter, DirectorySelector directorySelector, String basePath, String downloadableDatasets) {
-        this(listAllDatasetNamesPort, listResourcesInfosPort, fileFilter, directorySelector, basePath, downloadableDatasets, true);
+        this(datasetNamesPort, infoPort, fileFilter, directorySelector, basePath, downloadableDatasets, true);
     }
 
     @Autowired
-    public FileService(ListAllDatasetNamesPort listAllDatasetNamesPort, ListResourceInfosPort listResourcesInfosPort,
+    public FileService(DatasetPort datasetPort, InfoPort resourcesInfoPort,
     				FileFilter fileFilter, DirectorySelector directorySelector,
                        @Value("${app.path}") String basePath,
                        @Value("${datasets.downloadable:}") String downloadableDatasets,
                        @Value("${harmonization.provenance.enabled:true}") boolean harmonizationProvenanceEnabled) {
-        this.listAllDatasetNamesPort = listAllDatasetNamesPort;
-        this.listResourceInfosPort = listResourcesInfosPort;
+        this.datasetPort = datasetPort;
+        this.infoPort = resourcesInfoPort;
     	this.fileFilter = fileFilter;
     	this.directorySelector = directorySelector;
         this.harmonizationProvenanceEnabled = harmonizationProvenanceEnabled;
@@ -493,7 +499,7 @@ public class FileService {
     }
 
     public List<String> listDatasetFiles() {
-        return listAllDatasetNamesPort.list();
+        return datasetPort.listAllNames();
     }
 
     public List<String> listMappedDatasetFiles() {
@@ -889,7 +895,7 @@ public class FileService {
     }
 
     public List<FileInfoDto> listFilesWithInfo(FileCategory category) {
-        return listResourceInfosPort.list(category);
+        return infoPort.listAll(category);
     }
 
     public void renameFile(FileCategory category, String from, String to) {

@@ -30,6 +30,7 @@ public class DataProcessingService {
     private final FileFilter fileFilter;
     private static final Logger logger = LoggerFactory.getLogger(DataProcessingService.class);
     private static final Locale LOCALE = Locale.GERMANY;
+    private static final String CSV_EXTENSION = ".csv";
     private static final String XLSX_EXTENSION = ".xlsx";
     private static final String VALUE_KEY = "value";
 
@@ -42,7 +43,7 @@ public class DataProcessingService {
         // This method validates a local file and passes each row to the caller as a map of column names to string values.
         fileFilter.validate(path);
         String name = path.getFileName().toString().toLowerCase();
-        if (name.endsWith(".csv")) {
+        if (name.endsWith(CSV_EXTENSION)) {
             streamCsv(path, rowConsumer);
         } else if (name.endsWith(XLSX_EXTENSION)) {
             try (InputStream in = Files.newInputStream(path)) {
@@ -57,7 +58,7 @@ public class DataProcessingService {
         fileFilter.validate(file);
         String originalFilename = file.getOriginalFilename();
         String name = originalFilename != null ? originalFilename.toLowerCase() : "";
-        if (name.endsWith(".csv")) {
+        if (name.endsWith(CSV_EXTENSION)) {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream()))) {
                 streamCsv(reader, rowConsumer);
             }

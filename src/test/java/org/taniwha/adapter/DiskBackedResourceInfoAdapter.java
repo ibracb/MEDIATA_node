@@ -10,18 +10,18 @@ import java.util.List;
 
 import org.taniwha.dto.FileInfoDto;
 import org.taniwha.model.FileCategory;
-import org.taniwha.port.ListResourceInfosPort;
+import org.taniwha.port.InfoPort;
 
-public class DiskBackedListResourceInfosAdapter implements ListResourceInfosPort {
+public class DiskBackedResourceInfoAdapter implements InfoPort {
 
     private final Path basePath;
 
-    public DiskBackedListResourceInfosAdapter(Path basePath) {
+    public DiskBackedResourceInfoAdapter(Path basePath) {
         this.basePath = basePath;
     }
 
     @Override
-    public List<FileInfoDto> list(FileCategory category) {
+    public List<FileInfoDto> listAll(FileCategory category) {
         Path dir = dirFor(category);
         try {
             if (!Files.isDirectory(dir)) {

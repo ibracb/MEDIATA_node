@@ -1,26 +1,26 @@
 package org.taniwha.service;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.taniwha.adapter.DiskBackedListAllDatasetNamesAdapter;
-import org.taniwha.adapter.DiskBackedListResourceInfosAdapter;
-import org.taniwha.dto.DataCleaningOptionsDTO;
-import org.taniwha.model.FileCategory;
-import org.taniwha.port.ListAllDatasetNamesPort;
-import org.taniwha.port.ListResourceInfosPort;
-import org.taniwha.security.FileFilter;
-import org.taniwha.selector.DirectorySelector;
-import org.taniwha.service.jobs.CleaningProcessingJobs;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.taniwha.adapter.DiskBackedDatasetAdapter;
+import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
+import org.taniwha.dto.DataCleaningOptionsDTO;
+import org.taniwha.model.FileCategory;
+import org.taniwha.port.DatasetPort;
+import org.taniwha.port.InfoPort;
+import org.taniwha.security.FileFilter;
+import org.taniwha.selector.DirectorySelector;
+import org.taniwha.service.jobs.CleaningProcessingJobs;
 
 /**
  * Integration-style tests for DataCleaningService that exercise async paths
@@ -36,12 +36,12 @@ class DataCleaningServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
-    	ListAllDatasetNamesPort listAllDatasetNamesPort = new DiskBackedListAllDatasetNamesAdapter(baseDir);
-    	ListResourceInfosPort listResourceInfosPort = new DiskBackedListResourceInfosAdapter(baseDir);
+    	DatasetPort datasetPort = new DiskBackedDatasetAdapter(baseDir);
+    	InfoPort infoPort = new DiskBackedResourceInfoAdapter(baseDir);
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
 
-        FileService fileService = new FileService(listAllDatasetNamesPort, listResourceInfosPort, fileFilter,
+        FileService fileService = new FileService(datasetPort, infoPort, fileFilter,
                 new DirectorySelector(baseDir.toString()), baseDir.toString());
         DataProcessingService dataProcessingService = new DataProcessingService(fileFilter);
         jobs = new CleaningProcessingJobs();

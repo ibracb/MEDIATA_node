@@ -14,22 +14,21 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.taniwha.dto.FileInfoDto;
 import org.taniwha.model.FileCategory;
-import org.taniwha.port.ListResourceInfosPort;
+import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
 
 /**
- * FileListResourceInfosAdapter is an adapter that lists resource information for files in a specified directory.
- * It uses a DirectorySelector to determine the directory to list files from and a FileFilter to validate the files.
+ * Output adapter for managing resource information stored in the file system.
  */
 @Component
 @Qualifier("simple")
-public class FileListResourceInfosAdapter implements ListResourceInfosPort {
+public class FileResourceInfoAdapter implements InfoPort {
 	
 	/**
 	 * Logger for logging messages related to file listing and validation.
 	 */	
-	private static final Logger logger = LoggerFactory.getLogger(FileListResourceInfosAdapter.class);
+	private static final Logger logger = LoggerFactory.getLogger(FileResourceInfoAdapter.class);
 	
 	/**
 	 * The DirectorySelector used to select the directory based on the file category.
@@ -42,12 +41,12 @@ public class FileListResourceInfosAdapter implements ListResourceInfosPort {
 	private final FileFilter fileFilter;
 	
 	/**
-	 * Constructs a new FileListResourceInfosAdapter with the specified DirectorySelector and FileFilter.
+	 * Constructs a new FileResourceInfoAdapter with the specified DirectorySelector and FileFilter.
 	 *
 	 * @param directorySelector the DirectorySelector to use for selecting directories
 	 * @param fileFilter the FileFilter to use for validating files
 	 */
-	public FileListResourceInfosAdapter(DirectorySelector directorySelector, FileFilter fileFilter) {
+	public FileResourceInfoAdapter(DirectorySelector directorySelector, FileFilter fileFilter) {
 		this.directorySelector = directorySelector;
 		this.fileFilter = fileFilter;
 	}
@@ -58,7 +57,7 @@ public class FileListResourceInfosAdapter implements ListResourceInfosPort {
 	 * It filters and validates the files, retrieves their metadata, and returns a list of FileInfoDto objects.</p>
 	 */
 	@Override
-	public List<FileInfoDto> list(FileCategory category) {
+	public List<FileInfoDto> listAll(FileCategory category) {
 		Path directory = directorySelector.selectDirectory(category);
 		try {
             if (!Files.exists(directory)) {

@@ -8,27 +8,27 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import org.taniwha.dto.FileInfoDto;
 import org.taniwha.model.FileCategory;
-import org.taniwha.port.ListResourceInfosPort;
+import org.taniwha.port.InfoPort;
 
 /**
- * Composite adapter that aggregates multiple ListResourceInfosPort sources into a single list.
+ * Composite adapter that aggregates multiple InfoPort sources into a single list.
  */
 @Component
 @Primary
 @Qualifier("composite")
-public class CompositeListResourceInfosAdapter implements ListResourceInfosPort {
+public class CompositeResourceInfoAdapter implements InfoPort {
 	
 	/**
 	 * The sources to aggregate.
 	 */
-	private final List<ListResourceInfosPort> sources;
+	private final List<InfoPort> sources;
 	
 	/**
-	 * Constructs a new CompositeListResourceInfosAdapter with the specified sources.
+	 * Constructs a new ResourceInfoAdapter with the specified sources.
 	 *
-	 * @param sources the ListResourceInfosPort implementations to aggregate
+	 * @param sources the InfoPort implementations to aggregate
 	 */
-	public CompositeListResourceInfosAdapter(@Qualifier("simple") List<ListResourceInfosPort> sources) {
+	public CompositeResourceInfoAdapter(@Qualifier("simple") List<InfoPort> sources) {
 		this.sources = sources;
 	}
 	
@@ -37,9 +37,9 @@ public class CompositeListResourceInfosAdapter implements ListResourceInfosPort 
 	 * <p>This implementation aggregates the results from all underlying sources.</p>
 	 */
 	@Override
-	public List<FileInfoDto> list(FileCategory category) {
+	public List<FileInfoDto> listAll(FileCategory category) {
 		List<FileInfoDto> resources = new LinkedList<>();
-		sources.forEach(source -> resources.addAll(source.list(category)));
+		sources.forEach(source -> resources.addAll(source.listAll(category)));
 		return resources;
 	}
 
