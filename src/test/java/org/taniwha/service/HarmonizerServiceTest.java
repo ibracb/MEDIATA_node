@@ -1,12 +1,20 @@
 package org.taniwha.service;
 
-import org.taniwha.service.jobs.HarmonizationJobState;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.taniwha.adapter.DiskBackedDatasetAdapter;
-import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.dto.DataCleaningOptionsDTO;
 import org.taniwha.dto.HarmonizationStatusDTO;
 import org.taniwha.dto.mapping.MappingDefinitionDTO;
@@ -18,22 +26,12 @@ import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.dto.mapping.OneHotOutputDTO;
 import org.taniwha.dto.mapping.RuleResultDTO;
 import org.taniwha.port.DatasetPort;
-import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
 import org.taniwha.service.jobs.CleaningProcessingJobs;
+import org.taniwha.service.jobs.HarmonizationJobState;
 import org.taniwha.service.jobs.HarmonizationProcessingJobs;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.mock;
+import org.taniwha.util.FileLister;
 
 class HarmonizerServiceTest {
     private HarmonizerService harmonizerService;
@@ -47,12 +45,11 @@ class HarmonizerServiceTest {
     void setUp() {
     	
     	DatasetPort datasetPort = new DiskBackedDatasetAdapter(baseDir);
-    	InfoPort infoPort = new DiskBackedResourceInfoAdapter(baseDir);
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
 
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(baseDir.toString()), baseDir.toString());
+        FileLister fileLister = new FileLister(fileFilter, new DirectorySelector(baseDir.toString()));
+        fileService = new FileService(datasetPort, fileFilter, fileLister, baseDir.toString());
         DataProcessingService dataProcessingService = new DataProcessingService(fileFilter);
         CleaningProcessingJobs cleaningJobs = new CleaningProcessingJobs();
         DataCleaningService dataCleaningService =

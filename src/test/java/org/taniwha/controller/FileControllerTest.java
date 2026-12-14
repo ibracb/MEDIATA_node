@@ -1,6 +1,7 @@
 package org.taniwha.controller;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -24,6 +25,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.taniwha.dto.FileInfoDto;
+import org.taniwha.model.FileCategory;
 import org.taniwha.model.NodeMetadata;
 import org.taniwha.service.FileService;
 import org.taniwha.util.JwtTokenUtil;
@@ -123,6 +126,30 @@ class FileControllerTest {
         mvc.perform(get("/api/files/dataset_elements"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$[0]").value("Error listing files"));
+    }
+
+    @Test
+    void listFiles_DATASETS_servedByTheConnectorCatalog() throws Exception {
+        when(fileService.listDatasetsWithInfo())
+                .thenReturn(List.of(new FileInfoDto("a.csv", 5L, 9L, 10L)));
+
+        mvc.perform(get("/api/files").param("category", "DATASETS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("a.csv"));
+
+        verify(fileService, never()).listFilesWithInfo(any(FileCategory.class));
+    }
+
+    @Test
+    void listFiles_otherCategory_delegatesToLocalFolder() throws Exception {
+        when(fileService.listFilesWithInfo(FileCategory.DATASET_ELEMENTS))
+                .thenReturn(List.of(new FileInfoDto("e1.csv", 3L, 5L, 7L)));
+
+        mvc.perform(get("/api/files").param("category", "DATASET_ELEMENTS"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("e1.csv"));
+
+        verify(fileService, never()).listDatasetsWithInfo();
     }
 
     @Test

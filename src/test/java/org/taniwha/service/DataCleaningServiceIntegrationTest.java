@@ -13,14 +13,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.taniwha.adapter.DiskBackedDatasetAdapter;
-import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.dto.DataCleaningOptionsDTO;
 import org.taniwha.model.FileCategory;
 import org.taniwha.port.DatasetPort;
-import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
 import org.taniwha.service.jobs.CleaningProcessingJobs;
+import org.taniwha.util.FileLister;
 
 /**
  * Integration-style tests for DataCleaningService that exercise async paths
@@ -37,12 +36,11 @@ class DataCleaningServiceIntegrationTest {
     @BeforeEach
     void setUp() {
     	DatasetPort datasetPort = new DiskBackedDatasetAdapter(baseDir);
-    	InfoPort infoPort = new DiskBackedResourceInfoAdapter(baseDir);
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
 
-        FileService fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(baseDir.toString()), baseDir.toString());
+        FileLister fileLister = new FileLister(fileFilter, new DirectorySelector(baseDir.toString()));
+        FileService fileService = new FileService(datasetPort, fileFilter, fileLister, baseDir.toString());
         DataProcessingService dataProcessingService = new DataProcessingService(fileFilter);
         jobs = new CleaningProcessingJobs();
         svc = new DataCleaningService(fileService, dataProcessingService, jobs);

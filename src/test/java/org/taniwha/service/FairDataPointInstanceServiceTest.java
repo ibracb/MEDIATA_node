@@ -1,5 +1,19 @@
 package org.taniwha.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Supplier;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -12,36 +26,19 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
+import org.taniwha.adapter.DiskBackedDatasetAdapter;
 import org.taniwha.config.RestTemplateHolder;
 import org.taniwha.dto.FairDataPointAccessResponseDTO;
-import org.taniwha.adapter.DiskBackedDatasetAdapter;
-import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.model.FairDataPointPublishedManifest;
 import org.taniwha.port.DatasetPort;
-import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
-
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.function.Supplier;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import org.taniwha.util.FileLister;
 
 class FairDataPointInstanceServiceTest {
 	
 	
     private DatasetPort datasetPort;
-    
-    private InfoPort infoPort;
 	
     @Mock
     private FileFilter fileFilter;
@@ -53,14 +50,22 @@ class FairDataPointInstanceServiceTest {
     private FileService fileService;
     private FairDataPointInstanceService service;
 
+    /**
+     * Builds the file lister injected into the service under test, bound to the same
+     * temporary base path so listings and route resolution point at the same folder.
+     *
+     * @return a file lister for {@link #tempBase}
+     */
+    private FileLister fileLister() {
+        return new FileLister(fileFilter, new DirectorySelector(tempBase.toString()));
+    }
+
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
         datasetPort = new DiskBackedDatasetAdapter(tempBase);
-        infoPort = new DiskBackedResourceInfoAdapter(tempBase);
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString());
+        fileService = new FileService(datasetPort, fileFilter, fileLister(), tempBase.toString());
         restTemplate = mock(RestTemplate.class);
         RestTemplateHolder holder = new RestTemplateHolder(new Supplier<>() {
             @Override
@@ -258,8 +263,7 @@ class FairDataPointInstanceServiceTest {
     void buildAccessResponse_usesNodeAuthorizationFlow() throws Exception {
         Files.createDirectories(tempBase.resolve("datasets"));
         Files.writeString(tempBase.resolve("datasets/FIM.csv"), "score\n90\n");
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString(), "fim");
+        fileService = new FileService(datasetPort, fileFilter, fileLister(), tempBase.toString(), "fim");
         service = new FairDataPointInstanceService(
                 new RestTemplateHolder(() -> restTemplate),
                 fileService,
@@ -281,8 +285,7 @@ class FairDataPointInstanceServiceTest {
         void buildAccessResponse_withoutFdpSuffix_keepsBaseUrlIntact() throws Exception {
                 Files.createDirectories(tempBase.resolve("datasets"));
                 Files.writeString(tempBase.resolve("datasets/FIM.csv"), "score\n90\n");
-                fileService = new FileService(datasetPort, infoPort, fileFilter,
-                        new DirectorySelector(tempBase.toString()), tempBase.toString(), "fim");
+                fileService = new FileService(datasetPort, fileFilter, fileLister(), tempBase.toString(), "fim");
                 service = new FairDataPointInstanceService(
                         new RestTemplateHolder(() -> restTemplate),
                         fileService,
@@ -308,8 +311,7 @@ class FairDataPointInstanceServiceTest {
     void buildAccessResponse_usesDerivedDatasetIdForHarmonizedDistribution() throws Exception {
         Files.createDirectories(tempBase.resolve("datasets"));
         Files.writeString(tempBase.resolve("datasets/parsed_fimbartheltodos.csv"), "score\n100\n");
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(datasetPort, fileFilter, fileLister(), tempBase.toString(), "fimbartheltodos");
         service = new FairDataPointInstanceService(
                 new RestTemplateHolder(() -> restTemplate),
                 fileService,

@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,7 +24,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.taniwha.adapter.DiskBackedDatasetAdapter;
-import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.dto.FileInfoDto;
 import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.model.Dataset;
@@ -29,18 +32,18 @@ import org.taniwha.model.FileCategory;
 import org.taniwha.model.MetadataDocument;
 import org.taniwha.model.NodeMetadata;
 import org.taniwha.port.DatasetPort;
-import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
-import org.taniwha.selector.DirectorySelector;
+import org.taniwha.util.FileLister;
 
 class FileServiceTest {
 	
 	private DatasetPort datasetPort;
 	
-	private InfoPort infoPort;
-	
     @Mock
     private FileFilter fileFilter;
+    
+    @Mock
+    private FileLister fileLister;
 
     private FileService fileService;
 
@@ -52,9 +55,7 @@ class FileServiceTest {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
         datasetPort = new DiskBackedDatasetAdapter(tempBase);
-        infoPort = new DiskBackedResourceInfoAdapter(tempBase);
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString(), "");
+        fileService = new FileService(datasetPort, fileFilter, fileLister, tempBase.toString(), "");
     }
 
     @Test
@@ -404,8 +405,7 @@ class FileServiceTest {
 
     @Test
     void datasetDownloads_useSharedCopiesAndTrackRename() throws IOException {
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(datasetPort, fileFilter, fileLister, tempBase.toString(), "fimbartheltodos");
 
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
@@ -433,8 +433,7 @@ class FileServiceTest {
 
     @Test
     void renamingUnauthorizedFileToAllowedNameDoesNotBypassPolicy() throws IOException {
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString(), "fimbartheltodos");
+        fileService = new FileService(datasetPort, fileFilter, fileLister, tempBase.toString(), "fimbartheltodos");
 
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
@@ -583,49 +582,97 @@ class FileServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    // listFilesWithInfo
+    // listDatasetsWithInfo — the discovery picker path (connector catalog)
 
     @Test
-    void listFilesWithInfo_returnsFileMetadata() throws IOException {
+    void listDatasetsWithInfo_returnsFileMetadata() throws IOException {
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
         Files.writeString(ds.resolve("a.csv"), "col1,col2\n1,2\n");
-        Files.writeString(ds.resolve("b.csv"), "x\n");
+        Files.writeString(ds.resolve("b.csv"), "");
 
-        List<FileInfoDto> infos = fileService.listFilesWithInfo(FileCategory.DATASETS);
+        List<FileInfoDto> infos = fileService.listDatasetsWithInfo();
 
         assertThat(infos).hasSize(2);
         // sorted alphabetically
         assertThat(infos.get(0).getName()).isEqualTo("a.csv");
         assertThat(infos.get(1).getName()).isEqualTo("b.csv");
         assertThat(infos.get(0).getSizeBytes()).isGreaterThan(0);
+        assertThat(infos.get(1).getSizeBytes()).isZero();
     }
 
     @Test
-    void listFilesWithInfo_emptyDirectory_returnsEmptyList() throws IOException {
+    void listDatasetsWithInfo_emptyDirectory_returnsEmptyList() throws IOException {
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
 
-        List<FileInfoDto> infos = fileService.listFilesWithInfo(FileCategory.DATASETS);
+        List<FileInfoDto> infos = fileService.listDatasetsWithInfo();
 
         assertThat(infos).isEmpty();
     }
 
     @Test
-    void listFilesWithInfo_nonExistentDirectory_returnsEmptyList() {
-        List<FileInfoDto> infos = fileService.listFilesWithInfo(FileCategory.DATASETS);
+    void listDatasetsWithInfo_nonExistentDirectory_returnsEmptyList() {
+        List<FileInfoDto> infos = fileService.listDatasetsWithInfo();
         assertThat(infos).isEmpty();
     }
 
     @Test
-    void listFilesWithInfo_skipsSubdirectories() throws IOException {
+    void listDatasetsWithInfo_skipsSubdirectories() throws IOException {
         Path ds = tempBase.resolve("datasets");
         Files.createDirectories(ds);
         Files.writeString(ds.resolve("real.csv"), "data");
         Files.createDirectories(ds.resolve("subdir"));
 
-        List<FileInfoDto> infos = fileService.listFilesWithInfo(FileCategory.DATASETS);
+        List<FileInfoDto> infos = fileService.listDatasetsWithInfo();
         assertThat(infos).hasSize(1).extracting(FileInfoDto::getName).containsExactly("real.csv");
+    }
+
+    @Test
+    void listDatasetsWithInfo_comesFromTheConnectorCatalog() throws IOException {
+        Path ds = Files.createDirectories(tempBase.resolve("datasets"));
+        Files.writeString(ds.resolve("on-disk.csv"), "x");
+
+        List<FileInfoDto> catalog = List.of(
+                new FileInfoDto("b.csv", 7L, 11L, 13L),
+                new FileInfoDto("a.csv", 5L, 9L, 10L));
+        DatasetPort source = new DatasetPort() {
+            @Override
+            public List<String> listAllNames() {
+                return List.of();
+            }
+
+            @Override
+            public List<FileInfoDto> listInfos() {
+                return catalog;
+            }
+        };
+        FileService service = new FileService(source, fileFilter, fileLister, tempBase.toString(), "");
+
+        List<FileInfoDto> infos = service.listDatasetsWithInfo();
+
+        // on-disk.csv is a decoy: the catalog, not the folder, decides
+        assertThat(infos).extracting(FileInfoDto::getName)
+                .containsExactlyInAnyOrder("b.csv", "a.csv");
+        assertThat(infos).extracting(FileInfoDto::getSizeBytes).containsExactlyInAnyOrder(7L, 5L);
+        assertThat(infos).extracting(FileInfoDto::getCreatedAtMs).containsExactlyInAnyOrder(11L, 9L);
+        assertThat(infos).extracting(FileInfoDto::getLastModifiedAtMs).containsExactlyInAnyOrder(13L, 10L);
+    }
+
+    // listFilesWithInfo — local categories, read straight from disk via the lister
+
+    @Test
+    void listFilesWithInfo_delegatesToLocalFolder() {
+        DatasetPort port = mock(DatasetPort.class);
+        FileService service = new FileService(port, fileFilter, fileLister, tempBase.toString(), "");
+        FileInfoDto sentinel = new FileInfoDto("e1.csv", 3L, 5L, 7L);
+        when(fileLister.listFilesWithInfo(FileCategory.DATASET_ELEMENTS))
+                .thenReturn(List.of(sentinel));
+
+        List<FileInfoDto> infos = service.listFilesWithInfo(FileCategory.DATASET_ELEMENTS);
+
+        assertThat(infos).containsExactly(sentinel);
+        verify(port, never()).listInfos();
     }
 
     // deleteFile
@@ -703,8 +750,7 @@ class FileServiceTest {
     void disabledProvenanceLeavesExistingRecordsAndOutboxUntouched() {
         var original = fileService.registerHarmonizationProvenance(
                 "parsed_source.csv", List.of("source.csv"), new MappingSpecDTO());
-        var disabled = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString(), "", false);
+        var disabled = new FileService(datasetPort, fileFilter, fileLister, tempBase.toString(), "", false);
 
         disabled.registerHarmonizationProvenance(
                 "parsed_other.csv", List.of("other.csv"), new MappingSpecDTO());

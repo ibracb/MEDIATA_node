@@ -13,11 +13,10 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.taniwha.adapter.DiskBackedDatasetAdapter;
-import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.port.DatasetPort;
-import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
+import org.taniwha.util.FileLister;
 
 class DatasetElementExtractionServiceTest {
 
@@ -32,12 +31,11 @@ class DatasetElementExtractionServiceTest {
                 .reduce("note;score\n", (text, row) -> text + row + "\n");
         Files.writeString(datasets.resolve("notes.csv"), rows);
 
-        DatasetPort datasetNamesPort = new DiskBackedDatasetAdapter(baseDir);
-        InfoPort infoPort = new DiskBackedResourceInfoAdapter(baseDir);
+        DatasetPort datasetPort = new DiskBackedDatasetAdapter(baseDir);;
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
-        FileService fileService = new FileService(datasetNamesPort, infoPort, fileFilter,
-                new DirectorySelector(baseDir.toString()), baseDir.toString());
+        FileLister fileLister = new FileLister(fileFilter, new DirectorySelector(baseDir.toString()));
+        FileService fileService = new FileService(datasetPort, fileFilter, fileLister, baseDir.toString());
         DatasetElementExtractionService service = new DatasetElementExtractionService(
                 fileService, new DataProcessingService(fileFilter));
 
@@ -55,11 +53,11 @@ class DatasetElementExtractionServiceTest {
     void rareCategoryNamesCannotBypassDiscoveryThroughMetadataExtraction() throws Exception {
         Path datasets = Files.createDirectories(baseDir.resolve("datasets"));
         Files.writeString(datasets.resolve("rare.csv"), "diagnosis\n" + "common\n".repeat(12) + "protected-rare-label\n");
-        DatasetPort datasetNamesPort = new DiskBackedDatasetAdapter(baseDir);
-        InfoPort infoPort = new DiskBackedResourceInfoAdapter(baseDir);
+        DatasetPort datasetPort = new DiskBackedDatasetAdapter(baseDir);
         FileFilter filter = new FileFilter();
-        var service = new DatasetElementExtractionService(new FileService(datasetNamesPort, infoPort, filter,
-                new DirectorySelector(baseDir.toString()), baseDir.toString()), new DataProcessingService(filter));
+        FileLister fileLister = new FileLister(filter, new DirectorySelector(baseDir.toString()));
+        var service = new DatasetElementExtractionService(new FileService(datasetPort, filter, fileLister,
+        		baseDir.toString()), new DataProcessingService(filter));
         assertThat(service.extractDatasetElements(List.of("rare.csv")).get(0).getElements()).isEmpty();
     }
 
@@ -69,12 +67,11 @@ class DatasetElementExtractionServiceTest {
         Files.writeString(datasets.resolve("small.csv"),
                 "private_note;score\nOne;1\nTwo;2\nThree;3\nFour;4\nFive;5\n");
 
-        DatasetPort datasetNamesPort = new DiskBackedDatasetAdapter(baseDir);
-        InfoPort infoPort = new DiskBackedResourceInfoAdapter(baseDir);
+        DatasetPort datasetPort = new DiskBackedDatasetAdapter(baseDir);
         FileFilter fileFilter = mock(FileFilter.class);
         doNothing().when(fileFilter).validate(any(Path.class));
-        FileService fileService = new FileService(datasetNamesPort, infoPort, fileFilter,
-                new DirectorySelector(baseDir.toString()), baseDir.toString());
+        FileLister fileLister = new FileLister(fileFilter, new DirectorySelector(baseDir.toString()));
+        FileService fileService = new FileService(datasetPort, fileFilter, fileLister, baseDir.toString());
         DatasetElementExtractionService service = new DatasetElementExtractionService(
                 fileService, new DataProcessingService(fileFilter));
 

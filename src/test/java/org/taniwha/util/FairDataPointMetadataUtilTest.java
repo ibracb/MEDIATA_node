@@ -1,5 +1,12 @@
 package org.taniwha.util;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
@@ -9,21 +16,13 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.taniwha.adapter.DiskBackedDatasetAdapter;
-import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.dto.mapping.MappingSpecDTO;
 import org.taniwha.model.MetadataDocument;
 import org.taniwha.port.DatasetPort;
-import org.taniwha.port.InfoPort;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
 import org.taniwha.service.FileService;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
+import org.taniwha.util.FileLister;
 
 class FairDataPointMetadataUtilTest {
 	
@@ -40,9 +39,8 @@ class FairDataPointMetadataUtilTest {
         MockitoAnnotations.openMocks(this);
         doNothing().when(fileFilter).validate(any(Path.class));
         DatasetPort datasetPort = new DiskBackedDatasetAdapter(tempBase);
-        InfoPort infoPort = new DiskBackedResourceInfoAdapter(tempBase);
-        fileService = new FileService(datasetPort, infoPort, fileFilter,
-                new DirectorySelector(tempBase.toString()), tempBase.toString());
+        FileLister fileLister = new FileLister(fileFilter, new DirectorySelector(tempBase.toString()));
+        fileService = new FileService(datasetPort, fileFilter, fileLister, tempBase.toString());
     }
 
     @Test

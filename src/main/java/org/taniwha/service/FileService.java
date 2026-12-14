@@ -38,12 +38,11 @@ import org.taniwha.model.MetadataDocument;
 import org.taniwha.model.NodeMetadata;
 import org.taniwha.model.SharedDatasetFile;
 import org.taniwha.port.DatasetPort;
-import org.taniwha.port.InfoPort;
 import org.taniwha.security.AllowedExtensions;
 import org.taniwha.security.FileFilter;
-import org.taniwha.selector.DirectorySelector;
 import org.taniwha.util.DCatUtil;
 import org.taniwha.util.FairDataPointMetadataUtil;
+import org.taniwha.util.FileLister;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -60,9 +59,8 @@ public class FileService {
     private static final Pattern NON_SLUG = Pattern.compile("[^a-z0-9]+");
     
     private final DatasetPort datasetPort;
-    private final InfoPort infoPort;
     private final FileFilter fileFilter;
-    private final DirectorySelector directorySelector;
+    private final FileLister fileLister;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Set<String> downloadableDatasetSelectors;
 
@@ -89,26 +87,26 @@ public class FileService {
     private final Path sharedDatasetsDir;
     private final boolean harmonizationProvenanceEnabled;
 
-    public FileService(DatasetPort datasetNamesPort, InfoPort infoPort,
-    		FileFilter fileFilter, DirectorySelector directorySelector, String basePath) {
-        this(datasetNamesPort, infoPort, fileFilter, directorySelector, basePath, "");
+    public FileService(DatasetPort datasetPort,
+    		FileFilter fileFilter, FileLister fileLister, String basePath) {
+        this(datasetPort, fileFilter, fileLister, basePath, "");
     }
 
-    public FileService(DatasetPort datasetNamesPort, InfoPort infoPort,
-    		FileFilter fileFilter, DirectorySelector directorySelector, String basePath, String downloadableDatasets) {
-        this(datasetNamesPort, infoPort, fileFilter, directorySelector, basePath, downloadableDatasets, true);
+    public FileService(DatasetPort datasetPort,
+    		FileFilter fileFilter, FileLister fileLister, String basePath, String downloadableDatasets) {
+        this(datasetPort, fileFilter, fileLister, basePath, downloadableDatasets, true);
     }
 
     @Autowired
-    public FileService(DatasetPort datasetPort, InfoPort resourcesInfoPort,
-    				FileFilter fileFilter, DirectorySelector directorySelector,
+    public FileService(DatasetPort datasetPort,
+    				FileFilter fileFilter,
+    				FileLister fileLister,
                        @Value("${app.path}") String basePath,
                        @Value("${datasets.downloadable:}") String downloadableDatasets,
                        @Value("${harmonization.provenance.enabled:true}") boolean harmonizationProvenanceEnabled) {
         this.datasetPort = datasetPort;
-        this.infoPort = resourcesInfoPort;
     	this.fileFilter = fileFilter;
-    	this.directorySelector = directorySelector;
+    	this.fileLister = fileLister;
         this.harmonizationProvenanceEnabled = harmonizationProvenanceEnabled;
         this.downloadableDatasetSelectors = parseDownloadableDatasetSelectors(downloadableDatasets);
 
@@ -499,6 +497,8 @@ public class FileService {
     }
 
     public List<String> listDatasetFiles() {
+    	// TODO: Add support for databases and add their datasets in the Discovery catalog
+    	// This method lists the names of regular files in the node's datasets folder that pass file validation.
         return datasetPort.listAllNames();
     }
 
@@ -650,7 +650,17 @@ public class FileService {
             return new ArrayList<>();
         }
     }
-
+    
+    private Path dirFor(FileCategory category) {
+        return switch (category) {
+            case DATASETS -> datasetsDir;
+            case MAPPED_DATASETS -> mappedDatasetsDir;
+            case FHIR_MAPPINGS -> fhirMappingsDir;
+            case DATASET_ELEMENTS -> elementsDir;
+            case DATASET_METADATA -> metadataDir;
+        };
+    }
+    
     public Path resolveExistingFilePath(FileCategory category, String fileName) {
         return resolveSafeExistingFile(category, fileName);
     }
@@ -662,7 +672,7 @@ public class FileService {
             throw new IllegalArgumentException("Invalid file name");
         }
 
-        Path dir = directorySelector.selectDirectory(category);
+        Path dir = dirFor(category);
         Path resolved = dir.resolve(safeName).normalize();
 
         if (!resolved.startsWith(dir)) {
@@ -894,9 +904,36 @@ public class FileService {
         return lastDot > 0 ? fileName.substring(0, lastDot) : fileName;
     }
 
+    /**
+     * Lists the files of a managed category with their metadata, read straight from
+     * the local folder of this node through the file lister.
+     * <p>
+     * The datasets category of the discovery picker is served by the connector
+     * catalog instead: see {@link #listDatasetsWithInfo()}.
+     * </p>
+     *
+     * @param category the category to list
+     * @return the files of that category, sorted by name
+     */
     public List<FileInfoDto> listFilesWithInfo(FileCategory category) {
-        return infoPort.listAll(category);
+        return fileLister.listFilesWithInfo(category);
     }
+
+    /**
+     * Lists every dataset source configured for this node with their metadata, the
+     * way the discovery catalog shows them.
+     * <p>
+     * The result comes from the connector catalog ({@code DatasetPort}), never from
+     * a direct scan of the local datasets folder, so a source configured with a
+     * custom path shows up here even when it lives outside {@code ${app.path}/datasets}.
+     * </p>
+     *
+     * @return the datasets of every configured source, with the metadata each source provides
+     */
+    public List<FileInfoDto> listDatasetsWithInfo() {
+        return new ArrayList<>(datasetPort.listInfos());
+    }
+
 
     public void renameFile(FileCategory category, String from, String to) {
         Path src = resolveSafeExistingFile(category, from);

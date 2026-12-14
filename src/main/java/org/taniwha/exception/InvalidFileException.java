@@ -1,5 +1,6 @@
 package org.taniwha.exception;
 
+@SuppressWarnings("serial")
 public class InvalidFileException extends RuntimeException {
     public InvalidFileException(String message) {
         super(message);

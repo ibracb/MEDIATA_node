@@ -11,16 +11,30 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.taniwha.adapter.DiskBackedDatasetAdapter;
-import org.taniwha.adapter.DiskBackedResourceInfoAdapter;
 import org.taniwha.dto.SemanticCdeProcessRequestDTO;
 import org.taniwha.security.FileFilter;
 import org.taniwha.selector.DirectorySelector;
 import org.taniwha.service.FileService;
+import org.taniwha.util.FileLister;
 
 class SemanticCdeProcessingServiceTest {
 
     @TempDir
     Path tempDir;
+
+    /**
+     * Builds the service under test for the given application path: a dataset port
+     * reading straight from disk and a file lister bound to that same path, so the
+     * listing and the route resolution cannot point at different folders.
+     *
+     * @param appPath the node data folder of the test
+     * @return the service under test
+     */
+    private FileService newFileService(Path appPath) {
+        FileFilter fileFilter = mock(FileFilter.class);
+        return new FileService(new DiskBackedDatasetAdapter(appPath), fileFilter,
+                new FileLister(fileFilter, new DirectorySelector(appPath.toString())), appPath.toString(), "");
+    }
 
     @Test
     void findRegistryMatchesUsesLocalDatasetShapeWithoutExposingRows() throws Exception {
@@ -33,9 +47,7 @@ class SemanticCdeProcessingServiceTest {
                         + "o1,p1,pr1,d1,2026-05-21T09:15:00Z,120,80,mm[Hg],Left arm,http://snomed.info/sct,368208006,Left arm\n");
 
         SemanticCdeProcessingService service = new SemanticCdeProcessingService(
-                new FileService(new DiskBackedDatasetAdapter(appPath),
-                		new DiskBackedResourceInfoAdapter(appPath),
-                		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), ""),
+                newFileService(appPath),
                 new SemanticCdeProcessorProperties("java", "/tmp/semanticor.jar",
                         null,
                         "org.semanticor.SemanticorApplication",
@@ -82,9 +94,7 @@ class SemanticCdeProcessingServiceTest {
                         + "o1,p1,pr1,d1,2026-05-21T09:15:00Z,120,mm[Hg],Left arm,http://snomed.info/sct,368208006,Left arm\n");
 
         SemanticCdeProcessingService service = new SemanticCdeProcessingService(
-                new FileService(new DiskBackedDatasetAdapter(appPath),
-                		new DiskBackedResourceInfoAdapter(appPath),
-                		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), ""),
+                newFileService(appPath),
                 new SemanticCdeProcessorProperties("java", "/tmp/semanticor.jar",
                         null,
                         "org.semanticor.SemanticorApplication",
@@ -109,9 +119,7 @@ class SemanticCdeProcessingServiceTest {
                         + "http://snomed.info/sct,368208006,Left arm\n");
 
         SemanticCdeProcessingService service = new SemanticCdeProcessingService(
-                new FileService(new DiskBackedDatasetAdapter(appPath),
-                		new DiskBackedResourceInfoAdapter(appPath),
-                		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), ""),
+                newFileService(appPath),
                 new SemanticCdeProcessorProperties("java", "/tmp/semanticor.jar",
                         null,
                         "org.semanticor.SemanticorApplication",
@@ -130,9 +138,7 @@ class SemanticCdeProcessingServiceTest {
         Files.createDirectories(datasets);
         Files.writeString(datasets.resolve("blood_pressure.csv"), "id,value\n1,120\n");
 
-        FileService fileService = new FileService(new DiskBackedDatasetAdapter(appPath),
-        		new DiskBackedResourceInfoAdapter(appPath),
-        		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), "");
+        FileService fileService = newFileService(appPath);
         SemanticCdeProcessorProperties properties = new SemanticCdeProcessorProperties(
                 "java",
                 "/tmp/semanticor.jar",
@@ -172,9 +178,7 @@ class SemanticCdeProcessingServiceTest {
         Files.writeString(outputs.resolve("blood_pressure-sulo.ttl"), "old");
 
         SemanticCdeProcessingService service = new SemanticCdeProcessingService(
-                new FileService(new DiskBackedDatasetAdapter(appPath),
-                		new DiskBackedResourceInfoAdapter(appPath),
-                		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), ""),
+                newFileService(appPath),
                 new SemanticCdeProcessorProperties("java", "/tmp/semanticor.jar",
                         null,
                         "org.semanticor.SemanticorApplication",
@@ -199,9 +203,7 @@ class SemanticCdeProcessingServiceTest {
         Files.createDirectories(appPath.resolve("datasets"));
         Files.writeString(appPath.resolve("datasets/data.csv"), "x\n");
         SemanticCdeProcessingService service = new SemanticCdeProcessingService(
-                new FileService(new DiskBackedDatasetAdapter(appPath),
-                		new DiskBackedResourceInfoAdapter(appPath),
-                		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), ""),
+                newFileService(appPath),
                 new SemanticCdeProcessorProperties("java", "/tmp/semanticor.jar",
                         null,
                         "org.semanticor.SemanticorApplication",
@@ -227,9 +229,7 @@ class SemanticCdeProcessingServiceTest {
         Files.writeString(datasets.resolve("blood_pressure.csv"), "id,value\n1,120\n");
 
         String repositoryUrl = "https://registry.example/semantic-cde";
-        FileService fileService = new FileService(new DiskBackedDatasetAdapter(appPath),
-        		new DiskBackedResourceInfoAdapter(appPath),
-        		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), "");
+        FileService fileService = newFileService(appPath);
         SemanticCdeProcessorProperties properties = new SemanticCdeProcessorProperties(
                 "java",
                 "/tmp/semanticor.jar",
@@ -260,9 +260,7 @@ class SemanticCdeProcessingServiceTest {
         Files.createDirectories(datasets);
         Files.writeString(datasets.resolve("blood_pressure.csv"), "id,value\n1,120\n");
 
-        FileService fileService = new FileService(new DiskBackedDatasetAdapter(appPath),
-        		new DiskBackedResourceInfoAdapter(appPath),
-        		mock(FileFilter.class), new DirectorySelector(appPath.toString()), appPath.toString(), "");
+        FileService fileService = newFileService(appPath);
         SemanticCdeProcessorProperties properties = new SemanticCdeProcessorProperties(
                 "java",
                 "/tmp/semanticor.jar",
